@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="An interactive watch face with voice controls, local chat, a timer and a personal journal."><meta name="referrer" content="no-referrer"><title>JARVIS · Wrist</title>
+<meta name="theme-color" content="#090a0b"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png"><link rel="manifest" href="app.webmanifest"><link rel="stylesheet" href="wrist.css"></head>
+<body>
+<header><div class="brand"><i></i><i></i><i></i><i></i><i></i><strong>JARVIS</strong></div><nav>
+<button class="model" id="mode" data-tap="engine">Local commands</button>
+<button data-icon="sound" data-tap="sound" id="audio" aria-label="Mute voice"></button>
+<button data-icon="settings" data-tap="prefs" aria-label="Settings"></button></nav></header>
+<main>
+<div id="frame"><div class="band"></div><div class="body">
+<button class="switch upper" data-tap="voice" aria-label="Voice button"></button><div class="port"></div><button class="switch lower" data-tap="home" aria-label="Home button"></button>
+<div class="glass"><div id="panel">
+<section id="face" class="panel">
+<div class="status"><button data-tap="clock" id="date"></button><div id="signal"></div></div>
+<button id="clock" data-tap="clock" title="Clock settings"></button>
+<div class="haze"></div>
+<button data-tap="voice" title="Tap to talk" class="talk" aria-label="Tap to talk"><i data-icon="mic"></i></button>
+<div class="quick"><button data-tap="timer" class="disc" data-icon="timer" aria-label="Timer" id="timerIcon"></button><button data-tap="chat" class="word" aria-label="Open conversation">JARVIS</button><button class="disc" data-tap="log" data-icon="history" aria-label="History and notes"></button></div>
+</section>
+<section id="page" class="panel" hidden></section>
+<div id="toast" role="status" hidden></div>
+</div></div></div></div>
+</main>
+<footer><form id="request" autocomplete="off"><button type="button" data-icon="mic" data-tap="voice" aria-label="Speak"></button><input id="ask" aria-label="Ask Jarvis" enterkeyhint="send" placeholder="Ask Jarvis anything…" maxlength="500"><button id="send" aria-label="Send message" data-icon="send"></button></form></footer>
+<script type="module" src="wrist.js"></script></body></html>
