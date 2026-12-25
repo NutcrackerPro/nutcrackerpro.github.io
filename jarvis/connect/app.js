@@ -7,9 +7,11 @@ let port,reader,writer,pinger,check,linked=false,answering=false,voice,canHear=f
 function flag(msg,ok){$('device').textContent=msg;$('state').dataset.live=ok}
 function log(who,text){
  const el=document.createElement('div'),k=document.createElement('small');k.textContent=who;
- el.append(k,document.createTextNode(text));$('history').append(el);
+ const content=document.createTextNode(text);
+ el.append(k,content);$('history').append(el);
  while($('history').childElementCount>32)$('history').firstChild.remove();
- $('history').scrollTop=$('history').scrollHeight
+ $('history').scrollTop=$('history').scrollHeight;
+ return value=>{content.textContent=value;$('history').scrollTop=$('history').scrollHeight}
 }
 // A single opacity mask lets the S3 display any script installed on ChromeOS.
 function display(q,a){
@@ -136,9 +138,21 @@ function local(q){
   return ['Try “Set a five minute timer.”']
  }
 }
+// Keep the full answer on the display, and speak a brief opening on slower CPUs.
+function spokenPart(text){
+ if(text.length<=85)return text;
+ const first=text.match(/^.{5,105}?[.!?。！？](?=\s|$)/u);
+ if(first)return first[0];
+ return text.slice(0,95).replace(/\s+\S*$/,'').trim()+'…'
+}
+let nextRecording;
 async function ask(question,mic){
- if(answering){say('Still finishing the last reply. Please wait.');return}
- const id=++turn;answering=true;$('send').disabled=true;
+ if(answering){
+  if(mic)nextRecording=mic;
+  say('Finishing the last reply…');return
+ }
+ const id=++turn,destination=linked?port:null;answering=true;$('send').disabled=true;
+ let shown=false;
  try{
   if(mic){
    if(!canHear){say('Choose Load voice first.');return await sendFrame('Voice input','Choose Load voice on the Chromebook first, then try again.')}
@@ -148,25 +162,35 @@ async function ask(question,mic){
   if(id!==turn)return;
   const q=question.trim();if(!q)return;
   log('You',q);
-  const direct=local(q);let a='',t=0,by='Jarvis';
+  const direct=local(q);let a='',t=0,by='Jarvis',update;
   if(direct){a=direct[0];t=direct[1]||0}
   else if(model.state==='ready'){
    by=model.model;say('Thinking on this Chromebook…');
    const messages=context(history,q,480,by);
-   messages[0].content+=' Use a maximum of two short sentences.';
-   await model.work({type:'ask',messages},piece=>a+=piece);
-   a=a.trim().slice(0,430)||'Try rephrasing that.'
+   messages[0].content+=' Use one short sentence. If unsure, say so.';
+   await model.work({type:'ask',messages},piece=>{
+    a+=piece;
+    if(!update)update=log(by,'');
+    update(a.slice(0,430))
+   });
+   a=a.trim()||'Try rephrasing that.';
+   if(a.length>430)a=a.slice(0,426).replace(/\s+\S*$/,'')+'…'
   }else a='Choose Load chat on the Chromebook for open questions.';
   if(id!==turn)return;
+  const current=()=>destination&&linked&&port===destination;
+  if(!t){if(update)update(a);else log(by,a)}
+  if(current()){say('Sending to watch…');await sendFrame(q,a,undefined,t);shown=true}
+  else if(t||destination)throw Error('Watch disconnected. Link the watch and try again.');
+  if(t)log(by,a);
+  history.push({role:'user',text:q},{role:'assistant',text:a,by});if(history.length>24)history.splice(0,2);
   let pcm,warning='';
-  if(canSpeak&&!t){
-   say('Generating speech on your Chromebook…');
-   try{pcm=await job('speak',{text:a})}catch(e){warning='Text only. '+e.message}
+  if(canSpeak&&!t&&!nextRecording){
+   say('Reply ready. Generating speech…');
+   try{pcm=await job('speak',{text:spokenPart(a)})}catch(e){warning='Text only. '+e.message}
   }
-  if(id!==turn)return;
-  if(linked){say('Sending to watch…');await sendFrame(q,a,pcm,t)}
-  else if(t)throw Error('Watch disconnected. Check the timer on the watch.');
-  else if(pcm){
+  if(id!==turn||nextRecording)return;
+  if(pcm&&current()){say('Sending speech…');await sendFrame(q,a,pcm)}
+  else if(pcm&&!destination){
    try{
     const ctx=new AudioContext();const b=ctx.createBuffer(1,pcm.length,16000);
     b.copyToChannel(Float32Array.from(pcm,v=>v/32768),0);
@@ -174,19 +198,25 @@ async function ask(question,mic){
    }catch{warning='Audio unavailable in this tab.'}
   }
   if(id!==turn)return;
-  log(by,a);history.push({role:'user',text:q},{role:'assistant',text:a,by});if(history.length>24)history.splice(0,2);
-  say(warning||(linked?'Delivered to your watch.':'On this Chromebook only. Link your watch to send replies.'))
+  say(warning||(shown?'Delivered to your watch.':'On this Chromebook only. Link your watch to send replies.'))
  }catch(e){
   const why=String(e.message||e).slice(0,165);say(why);
-  if(mic&&linked&&!/receipt|transfer/i.test(why))await sendFrame('Jarvis','Please try again. Check the USB link tab.').catch(()=>{})
- }finally{answering=false;$('send').disabled=false}
+  if(!shown&&mic&&linked&&port===destination&&!/receipt|transfer/i.test(why))await sendFrame('Jarvis','Please try again. Check the USB link tab.').catch(()=>{})
+ }finally{
+  answering=false;$('send').disabled=false;
+  if(nextRecording){
+   const next=nextRecording;nextRecording=null;
+   if(linked&&port===destination)ask(null,next)
+  }
+ }
 }
 $('open').onclick=connect;$('speech').onclick=loadSpeech;
 $('chat').onclick=async()=>{
- if(model.state!=='idle'){model.close();$('chat').textContent='Load chat';say('Chat unloaded.');return}
+ if(model.state!=='idle'){model.close();$('chat').textContent='Load chat';$('variant').disabled=false;say('Chat unloaded.');return}
  $('chat').textContent='Stop loading';
- try{await model.begin(()=>say(model.info),'SmolLM2');$('chat').textContent='Unload chat'}
- catch(e){$('chat').textContent='Load chat';say(e.message)}
+ $('variant').disabled=true;
+ try{await model.begin(()=>say(model.info),$('variant').value);$('chat').textContent='Unload chat'}
+ catch(e){$('chat').textContent='Load chat';$('variant').disabled=false;say(e.message)}
 };
 $('ask').onsubmit=e=>{e.preventDefault();if(!answering&&$('question').value.trim()){ask($('question').value);$('question').value=''}};
 $('clear').onclick=()=>{if(answering)return say('Wait for the current reply.');turn++;history.length=0;$('history').replaceChildren();say('Chat cleared here. The last reply stays on the watch until restart.')};
