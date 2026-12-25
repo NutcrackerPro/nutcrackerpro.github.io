@@ -1,6 +1,6 @@
 // Cache only this static watch shell, never mic input, model files or user history.
 const prefix = 'jarvis-wrist:' + self.registration.scope + ':';
-const cacheName = prefix + '1';
+const cacheName = prefix + '2';
 const base = self.registration.scope;
 const files = ['index.html','app.webmanifest','wrist.css','wrist.js','core.js',
   'brain.js','engine-worker.js','orbit.js','glyphs.js','icon.png','cue.wav','halo.webp'];

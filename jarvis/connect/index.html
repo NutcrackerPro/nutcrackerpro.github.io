@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e"><meta name="referrer" content="no-referrer">
+<title>JARVIS · USB link</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="../link.css"></head>
+<body><header>
+<a class="brand" href="../" aria-label="JARVIS home"><svg viewBox="0 0 32 32" style="stroke:#ffac52;stroke-width:2.8;transform:skewX(-9deg)"><path d="M4 12v8M10 7v18M16 3v26M22 9v14M28 13v6"/></svg><span>JARVIS</span></a>
+<nav><a href="../">Watch face</a><a href="../install/">Install</a><a href="../connect/" aria-current="page">USB link</a></nav></header>
+<main><aside><img class="device" src="../device.svg" alt="Jarvis watch with amber microphone ring"><div class="status" id="state"><i></i><span id="device">No watch connected</span></div></aside>
+<section><div class="kicker">Waveshare &nbsp; / &nbsp; ESP32-S3 &nbsp; · &nbsp; 2.06″</div>
+<h1>Talk to your watch</h1>
+<p>Connect a watch running JARVIS, then type here or tap its microphone. The clock syncs to your Chromebook.</p>
+<div class="act"><button id="open" class="primary"><svg viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4"/></svg>Link watch</button>
+<button id="speech">Load voice</button><button id="chat">Load chat</button></div>
+<div id="message" role="status">Type a message to try local commands.</div>
+<div id="history" aria-live="polite"></div>
+<div class="toolbar"><form id="ask"><input id="question" type="text" placeholder="Ask Jarvis…" aria-label="Ask Jarvis" autocomplete="off" maxlength="320"><button class="primary" aria-label="Send" id="send"><svg viewBox="0 0 24 24"><path d="M4 5l17 7-17 7 2-7zM6 12h9"/></svg></button></form><button id="clear" aria-label="Clear session" title="Clear session"><svg viewBox="0 0 24 24"><path d="M3 6h18 M9 6V3h6v3 M6 6l1 15h10l1-15M10 10v7 M14 10v7"/></svg></button></div>
+<details open><summary>How voice works</summary><p>Load voice downloads English Whisper and Kokoro George. Tap the ring once to speak and again to send, up to 10 seconds. Listen on the watch. Keep this tab open and awake.</p><p>Load chat adds a small local language model for open questions. Both downloads can use several hundred MB from Hugging Face and jsDelivr. Audio and replies are processed here. No API key is required.</p></details>
+<details><summary>What works without downloads?</summary><p>Try “Yo, how r u?”, “What time is it?”, “19 × 24” or “Set a timer for 5 minutes”. Timers and the audio test run on the watch. If the display is dim, tap to wake it first.</p></details>
+
+</section></main>
+<footer><span>JARVIS Wrist &nbsp; / &nbsp; Prototype 01</span><a href="../install/NOTICE.txt">Software credits</a><a href="https://docs.waveshare.net/ESP32-S3-Touch-AMOLED-2.06/" rel="noreferrer" target="_blank">Waveshare documentation</a></footer>
+<script type="module" src="./app.js"></script></body></html>

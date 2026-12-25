@@ -16,7 +16,7 @@ export class Pocket {
  async begin(update,model='Qwen'){
   this.close();this.model=model;this.state='loading';this.info=model==='Qwen'?'Checking WebGPU…':'Loading CPU runtime…';update();
   try{
-   this.w=new Worker('./engine-worker.js',{type:'module'});
+   this.w=new Worker(new URL('./engine-worker.js',import.meta.url),{type:'module'});
    await this.work({type:'init',model},s=>{this.info=s;update()});
    this.state='ready';this.info=model+' is running on this device.'
   }catch(e){this.close();this.info=e.message;throw e}finally{update()}

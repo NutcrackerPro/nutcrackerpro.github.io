@@ -70,3 +70,7 @@ header{padding:var(--top) 11px 0 19px;min-height:calc(var(--top) + 48px)}.brand 
 @media(max-width:360px){.brand strong{display:none}}
 @media(max-height:520px){header{min-height:48px;padding-top:0}footer{padding:4px 14px 6px;margin:0}form{padding:3px}}
 @media(prefers-reduced-motion){*{animation:none!important;transition:none!important}}
+.usb{display:flex;gap:8px;align-items:center;justify-content:center;text-decoration:none;font-size:14px;color:#dedee2;padding:8px 12px;margin-right:4px}
+.usb svg{font-size:19px}.usb:hover{color:var(--hot)}
+@media(max-width:640px){.usb span{display:none}.usb{margin:0;padding:10px}.usb svg{font-size:20px}.brand strong{letter-spacing:.12em}}
+@media(max-width:408px){.brand strong{display:none}}

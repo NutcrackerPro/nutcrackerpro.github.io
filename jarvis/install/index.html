@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e"><meta name="referrer" content="no-referrer">
+<title>JARVIS · Install</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="../link.css"></head>
+<body><header>
+<a class="brand" href="../" aria-label="JARVIS home"><svg viewBox="0 0 32 32" style="stroke:#ffac52;stroke-width:2.8;transform:skewX(-9deg)"><path d="M4 12v8M10 7v18M16 3v26M22 9v14M28 13v6"/></svg><span>JARVIS</span></a>
+<nav><a href="../">Watch face</a><a href="../install/" aria-current="page">Install</a><a href="../connect/">USB link</a></nav></header>
+<main><aside><img class="device" src="../device.svg" alt="Jarvis watch with amber microphone ring"><div class="status" id="state"><i></i><span id="device">No watch connected</span></div></aside>
+<section><div class="kicker">Waveshare &nbsp; / &nbsp; ESP32-S3 &nbsp; · &nbsp; 2.06″</div>
+<h1>Install on your watch</h1>
+<p>Use desktop Chrome and a USB-C data cable. Keep the watch connected throughout. This prototype replaces the current firmware.</p>
+<ol class="steps">
+<li id="one" class="current"><i>1</i><div><strong>Check the board</strong><p>Select the Espressif USB port. The watch restarts in download mode. Flash stays unchanged.</p></div></li>
+<li id="two"><i>2</i><div><strong>Save your original firmware</strong><p>Keep the 32 MB backup private. It may contain Wi-Fi details. This page checks it locally.</p></div></li>
+<li id="three"><i>3</i><div><strong>Install JARVIS</strong><p>Write the watch software, verify it and restart. Voice chat uses the USB link to Chrome.</p></div></li>
+</ol>
+<label id="claim"><input type="checkbox" id="board">I checked the label. It says ESP32-S3-Touch-AMOLED-2.06.</label>
+<label hidden id="confirm"><input type="checkbox" id="overwrite">I saved my backup and want to replace the watch firmware.</label>
+<progress hidden id="progress" max="1" value="0"></progress><div role="status" id="message"></div>
+<div class="act">
+<button id="open" disabled class="primary"><svg viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4"/></svg>Connect watch</button>
+<button id="backup" class="primary" hidden>Save backup</button><button id="check" hidden>Verify saved file</button>
+<button id="write" class="primary" hidden disabled>Install JARVIS</button>
+<button id="exit" hidden>Disconnect</button><button id="finish" hidden class="primary">Open USB link</button>
+</div>
+<details><summary>Watch missing or connection failed?</summary><p>Close other serial tools and the USB link tab. Try a different data cable. With the watch powered off, hold BOOT while powering it on, then release BOOT and reconnect in Chrome. A managed Chromebook may restrict USB access.</p></details>
+<details><summary>Restore my saved backup</summary><p>Connect the same watch first. Choose its unchanged backup with the original filename. Restoring replaces the entire flash, including current settings.</p><button disabled id="restore">Choose original backup</button></details>
+<input type="file" id="pick" accept=".bin" hidden>
+
+</section></main>
+<footer><span>JARVIS Wrist &nbsp; / &nbsp; Prototype 01</span><a href="../install/NOTICE.txt">Software credits</a><a href="https://docs.waveshare.net/ESP32-S3-Touch-AMOLED-2.06/" rel="noreferrer" target="_blank">Waveshare documentation</a></footer>
+<script type="module" src="./app.js"></script></body></html>
