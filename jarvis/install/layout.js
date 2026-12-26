@@ -63,3 +63,39 @@ export function verifyPayload(payload){
  // Write the new app first. Change the boot selector only after the app verifies.
  return [payload[2],payload[1],payload[0]]
 }
+
+// Only the exact published Wrist 01 image can use the guided restore.
+// The two files belong to the user. None of their bytes or IDs are in this module.
+const firstApp=0x10000, firstLength=1402208;
+const restoreEnd=Math.ceil((firstApp+firstLength)/4096)*4096;
+async function hasDigest(bytes,expected){
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+ return Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')===expected
+}
+export function looksLike01(bytes){
+ return bytes.length>=firstApp+112 && !matches(bytes.subarray(0x8000,0x8c00),0,7) &&
+   ascii(bytes.subarray(firstApp+80,firstApp+112))==='jarvis_wrist'
+}
+export async function verify01(bytes){
+ if(bytes.length!==32*mib||!looksLike01(bytes))throw Error('Choose a 32 MB Wrist 01 backup from your recent installation attempt. You will choose the earlier factory file next.');
+ if(!await hasDigest(bytes.subarray(0,20832),'db4e955257586a814ddcbf87321a43e2aa7aacc4763fe699fdcd5cd17b29829b')||
+    !await hasDigest(bytes.subarray(0x8000,0x8c00),'dec2ec1d04d3dea64709f50fe269ad6b196e42de1b43930cebacd9272e3c1ec5')||
+    !await hasDigest(bytes.subarray(firstApp,firstApp+firstLength),'6ac7124816a826175ae6e0302625f6f52714317b57de34a4a87e000e84b3098e'))
+   throw Error('This copy differs from the released Wrist 01 build. Keep both backups. Guided upgrade is unavailable.');
+ if(!bytes.subarray(high).every(x=>x===255))throw Error('Upper flash already in use. No upgrade will be performed.');
+}
+// Reject a mismatched factory file even if its label was changed. Every byte
+// outside the old release's sector-aligned footprints must match the device.
+export async function restorePlan(current,original){
+ await verify01(current);
+ if(looksLike01(original))throw Error('That is another Wrist 01 backup. Choose the older 32 MB file saved before you first installed JARVIS.');
+ if(await checkLayout(original)!=='original'||!await espImage(original.subarray(0,0x8000)))
+   throw Error('Select the original Waveshare factory backup made before JARVIS.');
+ for(const [from,to] of [[0x6000,0x8000],[0x9000,firstApp],[restoreEnd,32*mib]]){
+   for(let i=from;i<to;i++)if(current[i]!==original[i])throw Error('Other data differs from this backup. Guided upgrade stopped to protect it. Keep both backups.');
+ }
+ // This range is exactly the set of sectors occupied by the old Wrist 01 app.
+ // The original factory app and its media start at 2 MiB and are never written.
+ if(restoreEnd>app||firstApp%4096||restoreEnd%4096)throw Error('Unexpected recovery range.');
+ return {address:firstApp,data:original.slice(firstApp,restoreEnd)}
+}

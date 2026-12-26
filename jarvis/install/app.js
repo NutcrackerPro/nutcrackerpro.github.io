@@ -1,10 +1,25 @@
 // The installer only talks to the selected board and verifies the locally selected files in memory.
 import {ESPLoader,Transport} from './esp.js';
 import {images} from './images.js?v=02local';
-import {checkLayout,verifyPayload} from './layout.js';
+import {checkLayout,verifyPayload,looksLike01,verify01,restorePlan} from './layout.js?v=02restore1';
 const $=id=>document.getElementById(id),flashSize=32*1024*1024,chunk=256*1024;
-let selected=null;
-let loader,transport,port,busy=false,boardId,expected,fileName,backed=false,writing=false,chooseRestore=false;
+let selected=null,legacy=false,current=null,recovery=null,firstRead=null;
+const normalTitle=$('title').textContent,normalIntro=$('intro').textContent,normalConsent=$('consent').textContent;
+function showUpgrade(stage){
+ $('normalSteps').hidden=legacy;$('upgradeSteps').hidden=!legacy;
+ $('title').textContent=legacy?'Upgrade Wrist 01':normalTitle;
+ $('intro').textContent=legacy?'Keep USB connected. Both backups are checked on this computer. This experimental upgrade restores factory data from your earlier backup and installs Wrist 02.':normalIntro;
+ $('consent').textContent=legacy?'I have both backups. Restore the factory data that Wrist 01 replaced, install Wrist 02, and replace the bootloader and partition table. This removes Wrist 01.':normalConsent;
+ $('write').textContent=legacy?'Restore & install Wrist 02':'Install JARVIS';
+ const n=stage===3?3:stage===2?2:current?1:0;
+ ['uCurrent','uOriginal','uPackage'].forEach((id,i)=>$(id).className=i<n?'done':i===n?'current':'');
+ $('recent').hidden=!legacy||n!==0;
+ $('original').hidden=!legacy||n!==1;
+ if(legacy)$('backup').hidden=n!==0;
+ $('backup').textContent=legacy?'Save new backup':'Save backup';
+ $('backup').className=legacy?'':'primary';
+}
+let loader,transport,port,busy=false,boardId,expected,fileName,backed=false,writing=false,choice=false;
 const enabled=!!navigator.serial && window.isSecureContext;
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
 async function sum(data){return hex(await crypto.subtle.digest('SHA-256',data))}
@@ -17,7 +32,7 @@ function step(i){
  if(i!==2){selected=null;$('package').value='';$('packageState').textContent='Select JARVIS-Wrist-02.bin. Chrome checks the file locally.'}
  $('confirm').hidden=i!==2||!selected;$('write').hidden=i!==2;
  $('exit').hidden=i===0||i===3;$('finish').hidden=i!==3;
- $('progress').hidden=true;controls()
+ $('progress').hidden=true;showUpgrade(i);controls()
 }
 function controls(){
  for(const b of document.querySelectorAll('button,input'))b.disabled=busy;
@@ -31,7 +46,7 @@ function progress(n,msg){
 }
 async function close(reset){
  const esp=loader,t=transport;loader=transport=port=boardId=null;
- expected=null;backed=false;$('overwrite').checked=false;
+ expected=null;backed=false;legacy=false;current=null;recovery=null;firstRead=null;selected=null;choice=false;$('pick').value='';$('overwrite').checked=false;
  try{if(reset&&esp?.IS_STUB)await esp.after('hard_reset')}catch{}
  try{await t?.disconnect()}catch{}
 }
@@ -62,15 +77,20 @@ async function connect(){
  boardId=(await sum(new TextEncoder().encode(serial))).slice(0,12);
  await loader.runStub();
  if(!loader.IS_STUB||await loader.detectFlashSize()!=='32MB')throw Error('A verified 32 MB flash chip is required.');
- flag('ESP32-S3  ·  32 MB flash  ·  8 MB PSRAM','yes');step(1);
+ // Peek at the partition table and application name. Full validation follows.
+ firstRead=await loader.readFlash(0,chunk);
+ if(firstRead.byteLength!==chunk)throw Error('Incomplete read. Reconnect and try again.');
+ legacy=looksLike01(firstRead);
+ flag(legacy?'Wrist 01 connected':'ESP32-S3  ·  32 MB flash  ·  8 MB PSRAM','yes');step(1);
+ if(legacy){message('Wrist 01 detected. Choose the 32 MB backup from your latest attempt. Keep the older factory file for step 2. Nothing has been written.');return}
  message('Board checks passed. Choose Save backup and leave this tab open until the download finishes.')
 }
 async function backup(){
  if(!loader||!boardId)return;
  const bytes=new Uint8Array(flashSize);
- flag('Reading your original firmware…','busy');
+ flag('Reading your current firmware…','busy');
  for(let start=0;start<flashSize;start+=chunk){
-  const data=await loader.readFlash(start,chunk);
+  const data=start===0&&firstRead?firstRead:await loader.readFlash(start,chunk);
   if(data.byteLength!==chunk)throw Error('Incomplete backup. Reconnect and try again.');
   bytes.set(data,start);let p=(start+chunk)/flashSize;
   progress(p,'Backing up · '+Math.round(p*100)+'%')
@@ -81,24 +101,81 @@ async function backup(){
  const u=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
  const a=document.createElement('a');a.href=u;a.download=fileName;document.body.append(a);a.click();a.remove();
  setTimeout(()=>URL.revokeObjectURL(u),120000);
- $('backup').hidden=true;$('check').hidden=false;flag('Backup read successfully','yes');
+ $('recent').hidden=true;$('backup').hidden=true;$('check').hidden=false;flag('Backup read successfully','yes');
  message('When Chrome finishes downloading, click Verify saved file and select the new wrist-…bin in Downloads. Keep its filename unchanged.')
 }
-async function checkBackup(file,restore){
- if(!file||!boardId||!loader)return;
+async function validateFile(file){
+ if(!file||!boardId||!loader)throw Error('Reconnect the watch and choose a backup.');
  if(file.size!==flashSize)throw Error('That is not a full 32 MB backup.');
  const bytes=new Uint8Array(await file.arrayBuffer()),digest=await sum(bytes);
  const name='wrist-'+boardId+'-'+digest;
- if(!(file.name===name+'.bin'||file.name.startsWith(name+' ('))||bytes[0]!==0xe9||bytes[12]!==9||bytes[13]!==0)throw Error('Backup name, data or device does not match this watch.');
+ const suffix=file.name.slice(name.length);
+ if(!file.name.startsWith(name)||!/^(\s*\(\d+\))?\.bin$/i.test(suffix)||bytes.length!==flashSize||bytes[0]!==0xe9||bytes[12]!==9||bytes[13]!==0)
+  throw Error('Backup name, data or device does not match this watch. Keep the original filename.');
+ return {bytes,digest}
+}
+async function checkBackup(file,restore){
+ if(!file||!boardId||!loader)return;
+ const {bytes,digest}=await validateFile(file);
  if(restore){
   if(!confirm('Restore this backup to the same watch? This replaces all 32 MB of the current flash.'))return;
   const parts=[];
   for(let ofs=0;ofs<bytes.length;ofs+=1024*1024)parts.push({address:ofs,data:bytes.slice(ofs,ofs+1024*1024)});
   await write(parts,true);return
  }
+ if(legacy)throw Error('Use the guided upgrade steps.');
  if(!expected||digest!==expected)throw Error('Select the backup saved during this connection.');
  const layout=await checkLayout(bytes);
  backed=true;step(2);message('Saved backup verified. '+(layout==='original'?'Original system found. The installer adds JARVIS in empty space and replaces the bootloader and partition table.':'Wrist 02 detected. This updates the JARVIS app and boot files.')+' Choose JARVIS-Wrist-02.bin below. Keep USB connected.')
+}
+function useCurrent(bytes){
+ current=bytes;firstRead=null;recovery=null;step(1);
+ flag('Wrist 01 backup verified','yes');
+ message('Now choose the original 32 MB Waveshare backup from before JARVIS. A newer Wrist 01 backup cannot restore the factory data.');
+}
+async function guidedFile(file,kind){
+ if(!file||!legacy||!loader||!boardId||!['recent','original','check'].includes(kind))return;
+ const device=loader;
+ let parsed,plan;
+ try{
+   parsed=await validateFile(file);
+   if(kind==='original'){
+     if(!current||recovery||backed)return;
+     plan=await restorePlan(current,parsed.bytes);
+   }else{
+     if(current||backed)return;
+     await verify01(parsed.bytes);
+     if(kind==='check'&&(!expected||parsed.digest!==expected))throw Error('Choose the Wrist 01 backup just saved in Downloads.');
+   }
+ }catch(e){
+   $('progress').hidden=true;message(e.message+' No changes made.');return
+ }
+ if(loader!==device||!legacy)throw Error('Watch disconnected.');
+ if(kind==='original'){
+   recovery=plan;backed=true;current=null;step(2);
+   flag('Both backups verified','yes');
+   message('The two backups match this watch. Select the smaller Wrist 02 firmware file. Your backup files stay private.');
+   return
+ }
+ if(kind==='recent'){
+   flag('Comparing your backup with the watch…','busy');
+   for(let start=0;start<flashSize;start+=chunk){
+     const part=await device.readFlash(start,chunk);
+     if(part.byteLength!==chunk)throw Error('Incomplete USB read. Keep your backups and reconnect.');
+     const view=new Uint8Array(part);
+     for(let i=0;i<chunk;i++){
+       if(view[i]!==parsed.bytes[start+i]){
+         firstRead=null;expected=null;$('progress').hidden=true;flag('Current backup needed','no');
+         message('The watch differs from this file. Save a new backup, then verify the file Chrome just downloaded. Nothing written.');return
+       }
+     }
+     const fraction=(start+chunk)/flashSize;
+     progress(fraction,'Checking the current watch · '+Math.round(100*fraction)+'%');
+   }
+   expected=parsed.digest
+ }
+ if(loader!==device||!legacy)throw Error('Watch disconnected.');
+ useCurrent(parsed.bytes)
 }
 async function loadImages(file){
  const size=8+images.reduce((n,x)=>n+x.length,0);
@@ -124,14 +201,22 @@ async function write(fileArray,restore){
  await loader.writeFlash({fileArray,flashMode:'keep',flashFreq:'keep',flashSize:'keep',eraseAll:false,compress:true,
    reportProgress:(index,written,total)=>progress((index+written/total)/fileArray.length,
        (restore?'Restoring':'Writing and verifying')+' · '+(index+1)+' / '+fileArray.length)});
- writing=false;await close(true);step(3);flag('Write verified','yes');$('finish').hidden=restore;
+ const upgraded=legacy&&!restore;writing=false;await close(true);step(3);flag('Write verified','yes');$('finish').hidden=restore;
+ if(upgraded){$('title').textContent='Wrist 02 installed';message('Restore and installation verified. Keep both backups. Restart with BOOT released if the screen stays dark, then open USB link.');return}
  message(restore?'Backup restored. Restart the watch if needed. Reload to begin a new installation.':'Wrist 02 installed. If the watch stays dark, restart with BOOT released. Let storage initialize, then open USB link.')
 }
 $('open').onclick=()=>run(connect);$('board').onchange=controls;$('overwrite').onchange=controls;
 $('backup').onclick=()=>run(backup);
-function choose(restore){chooseRestore=restore;$('pick').value='';$('pick').click()}
-$('check').onclick=()=>choose(false);$('restore').onclick=()=>choose(true);
-$('pick').onchange=()=>run(()=>checkBackup($('pick').files[0],chooseRestore));
+function choose(kind){choice=kind;$('pick').value='';$('pick').click()}
+$('check').onclick=()=>choose('check');$('restore').onclick=()=>choose('restore');
+$('recent').onclick=()=>choose('recent');$('original').onclick=()=>choose('original');
+$('pick').onchange=()=>run(async()=>{
+ const f=$('pick').files[0],kind=choice;
+ try{
+   if(legacy&&kind!=='restore')await guidedFile(f,kind);
+   else await checkBackup(f,kind==='restore')
+ }finally{$('pick').value=''}
+});
 $('browse').onclick=()=>{$('package').value='';$('package').click()};
 $('package').onchange=async()=>{
  if(!backed||busy||!$('package').files[0])return;
@@ -141,14 +226,22 @@ $('package').onchange=async()=>{
    await loadImages(file);selected=file;
    $('packageState').textContent='Wrist 02 verified · 3 matching images';
    $('confirm').hidden=false;
-   message('Ready. The installer will replace the bootloader and partition table and write JARVIS. Keep USB connected until verification finishes.');
+   message(legacy?'Ready. The installer will restore the factory data overwritten by Wrist 01, install Wrist 02 and replace the boot files. Keep USB connected.':'Ready. The installer will replace the bootloader and partition table and write JARVIS. Keep USB connected until verification finishes.');
  }catch(e){$('packageState').textContent=e.message;message('No changes made. Choose your Wrist 02 file again.')}
  finally{busy=false;controls()}
 };
 $('write').onclick=()=>run(async()=>{
  if(!backed||!selected||!$('overwrite').checked)return;
  message('Checking the three firmware images before writing…');
- const images=await loadImages(selected);await write(images,false)
+ const payload=await loadImages(selected);
+ if(legacy){
+   if(!recovery||recovery.address!==0x10000||recovery.data.length!==0x157000||!expected)
+      throw Error('Two verified backups are required for this upgrade.');
+   // First install and verify the new upper app, then restore the old data.
+   // Write the map and boot selector last. Generic erase stays disabled.
+   payload.splice(1,0,recovery)
+ }
+ await write(payload,false)
 });
 $('exit').onclick=()=>run(async()=>{await close(true);step(0);flag('Disconnected','no');message('Disconnected. No firmware changes.')});
 $('finish').onclick=()=>location.assign('../connect/');
