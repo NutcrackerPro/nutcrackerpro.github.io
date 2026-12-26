@@ -1,5 +1,23 @@
-// Approved Wrist 02 image offsets, lengths and SHA-256 checksums. The file is selected locally.
+// Wrist 02.1 image offsets, lengths and SHA-256 checksums. The file is selected locally.
 export const images = [
+  {
+    "offset": 0,
+    "length": 20608,
+    "sha256": "d8b7e6f71c642fdd40b090d96b4eb568f8621c58cff5bbdfa70adff5ebae6637"
+  },
+  {
+    "offset": 32768,
+    "length": 3072,
+    "sha256": "6f1a779ceb2c2e8122f7c83141d3ccd8e5fbf38996bc6819d9919949169ddfad"
+  },
+  {
+    "offset": 16777216,
+    "length": 4125344,
+    "sha256": "47d01e267e90d02fb97e51c933faa2970223a4d991afe0baffe0ca254e148e1a"
+  }
+];
+// Wrist 02 is recognized only as an upgrade source.
+export const previous = [
   {
     "offset": 0,
     "length": 19984,

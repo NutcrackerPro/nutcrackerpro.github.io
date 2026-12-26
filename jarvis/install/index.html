@@ -4,39 +4,39 @@
 <title>JARVIS · Install</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="../link.css"></head>
 <body><header>
 <a class="brand" href="../" aria-label="JARVIS home"><svg viewBox="0 0 32 32" style="stroke:#ffac52;stroke-width:2.8;transform:skewX(-9deg)"><path d="M4 12v8M10 7v18M16 3v26M22 9v14M28 13v6"/></svg><span>JARVIS</span></a>
-<nav><a href="../">Watch face</a><a href="../install/" aria-current="page">Install</a><a href="../connect/">USB link</a></nav></header>
+<nav><a href="../">Watch face</a><a href="./?v=021" aria-current="page">Install</a><a href="./check.html?v=021">Check</a><a href="../connect/">USB link</a></nav></header>
 <main><aside><img class="device" src="../device.svg" alt="Jarvis watch with amber microphone ring"><div class="status" id="state"><i></i><span id="device">No watch connected</span></div></aside>
 <section><div class="kicker">Waveshare &nbsp; / &nbsp; ESP32-S3 &nbsp; · &nbsp; 2.06″</div>
-<h1 id="title">Install on your watch</h1>
-<p id="intro">Use desktop Chrome and a USB-C data cable. Keep the watch connected throughout. Have your private JARVIS-Wrist-02.bin file ready. Wrist 02 adds JARVIS alongside the original system. It replaces the bootloader and partition table. This experimental build needs physical testing.</p>
+<h1 id="title">Install Wrist 02.1</h1>
+<p id="intro">Connect with a USB-C data cable in desktop Chrome. Keep power connected. Have JARVIS-Wrist-02.1.bin ready. A first install replaces the bootloader and partition table. An update from Wrist 02 keeps the table. This build uses experimental flash support and needs a physical test.</p>
 <ol class="steps" id="normalSteps">
 <li id="one" class="current"><i>1</i><div><strong>Check the board</strong><p>Select the Espressif USB port. The watch restarts in download mode. Flash stays unchanged.</p></div></li>
 <li id="two"><i>2</i><div><strong>Save your current firmware</strong><p>Keep the 32 MB backup private. It may contain Wi-Fi details. This page checks it locally.</p></div></li>
-<li id="three"><i>3</i><div><strong>Choose your Wrist 02 file and install</strong><p>Open JARVIS → Original on the watch for the factory apps. Restart the watch to return to JARVIS.</p></div></li>
+<li id="three"><i>3</i><div><strong>Choose your Wrist 02.1 file</strong><p>Open JARVIS → Original on the watch for the factory apps. Restart the watch to return to JARVIS.</p></div></li>
 </ol>
 <ol class="steps" id="upgradeSteps" hidden>
 <li id="uCurrent"><i>1</i><div><strong>Recent Wrist 01 backup</strong><p id="currentHint">Use the 32 MB file saved on your last attempt, or save a new one.</p></div></li>
 <li id="uOriginal"><i>2</i><div><strong>Original Waveshare backup</strong><p>Choose the earlier 32 MB file from before the first JARVIS install.</p></div></li>
-<li id="uPackage"><i>3</i><div><strong>Wrist 02 firmware</strong><p>Choose JARVIS-Wrist-02.bin (about 4 MB). Review the changes before installing.</p></div></li>
+<li id="uPackage"><i>3</i><div><strong>Wrist 02.1 firmware</strong><p>Choose JARVIS-Wrist-02.1.bin (about 4 MB). Review the changes before installing.</p></div></li>
 </ol>
 <label id="claim"><input type="checkbox" id="board">I checked the label. It says ESP32-S3-Touch-AMOLED-2.06.</label>
-<div id="firmware" hidden><button id="browse" type="button">Choose Wrist 02 file</button><p id="packageState" role="status">Select JARVIS-Wrist-02.bin. The file is checked here on your Chromebook.</p></div>
+<div id="firmware" hidden><button id="browse" type="button">Choose Wrist 02.1 file</button><p id="packageState" role="status">Select JARVIS-Wrist-02.1.bin. The file is checked here on your Chromebook.</p></div>
 <input type="file" id="package" accept=".bin,application/octet-stream" hidden>
-<label hidden id="confirm"><input type="checkbox" id="overwrite"><span id="consent">I saved the backup and want to install Wrist 02 and its new bootloader.</span></label>
+<label hidden id="confirm"><input type="checkbox" id="overwrite"><span id="consent">I saved the backup and want to install Wrist 02.1, its bootloader and partition table.</span></label>
 <progress hidden id="progress" max="1" value="0"></progress><div role="status" id="message"></div>
 <div class="act">
 <button id="open" disabled class="primary"><svg viewBox="0 0 24 24"><path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4"/></svg>Connect watch</button>
 <button hidden class="primary" id="recent">Use recent backup</button>
 <button hidden class="primary" id="original">Choose factory backup</button>
 <button id="backup" class="primary" hidden>Save backup</button><button id="check" hidden>Verify saved file</button>
-<button id="write" class="primary" hidden disabled>Install JARVIS</button>
+<button id="write" class="primary" hidden disabled>Install Wrist 02.1</button>
 <button id="exit" hidden>Disconnect</button><button id="finish" hidden class="primary">Open USB link</button>
 </div>
 <details><summary>Watch missing or connection failed?</summary><p>Close other serial tools and the USB link tab. Try a different data cable. With the watch powered off, hold BOOT while powering it on, then release BOOT and reconnect in Chrome. A managed Chromebook may restrict USB access.</p></details>
-<details><summary>Upgrading from Wrist 01?</summary><p>On connection the installer identifies Wrist 01. Use your most recent 32 MB Wrist 01 backup or save a new one. Next choose the 32 MB factory backup from before you installed JARVIS. Keep both filenames unchanged. The installer checks the files against the connected watch. Only Restore &amp; install Wrist 02 starts writing. If you are missing either file or a check fails, stop and keep your backups.</p></details>
-<details><summary>Restore my saved backup</summary><p>This separate recovery option replaces all 32 MB and ends the session. You do not need it for the guided upgrade. Connect the same watch first. Choose its unchanged backup with the original filename. Restoring replaces the entire flash, including current settings.</p><button disabled id="restore">Choose original backup</button></details>
+<details id="legacyHelp"><summary>Upgrading from Wrist 01?</summary><p>On connection the installer identifies Wrist 01. Use your most recent 32 MB Wrist 01 backup or save a new one. Next choose the 32 MB factory backup from before you installed JARVIS. Keep both filenames unchanged. The installer checks the files against the connected watch. Only Restore &amp; install Wrist 02.1 starts writing. If you are missing either file or a check fails, stop and keep your backups.</p></details>
+<details id="recoveryHelp"><summary>Restore my saved backup</summary><p>This separate recovery option replaces all 32 MB and ends the session. You do not need it for the guided upgrade. Connect the same watch first. Choose its unchanged backup with the original filename. Restoring replaces the entire flash, including current settings.</p><button disabled id="restore">Choose original backup</button></details>
 <input type="file" id="pick" accept=".bin" hidden>
 
 </section></main>
-<footer><span>JARVIS Wrist &nbsp; / &nbsp; Wrist 02</span><a href="../install/NOTICE.txt">Software credits</a><a href="https://docs.waveshare.net/ESP32-S3-Touch-AMOLED-2.06/" rel="noreferrer" target="_blank">Waveshare documentation</a></footer>
-<script type="module" src="./app.js?v=02restore1"></script></body></html>
+<footer><span>JARVIS Wrist &nbsp; / &nbsp; Wrist 02.1</span><a href="../install/NOTICE.txt">Software credits</a><a href="https://docs.waveshare.net/ESP32-S3-Touch-AMOLED-2.06/" rel="noreferrer" target="_blank">Waveshare documentation</a></footer>
+<script type="module" src="./app.js?v=021"></script></body></html>

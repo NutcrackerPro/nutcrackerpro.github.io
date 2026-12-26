@@ -42,17 +42,17 @@ export async function checkLayout(bytes){
  if(bytes.length!==32*mib)throw Error('A full watch backup is required.');
  const table=bytes.subarray(0x8000,0x8c00);
  if(!matches(table,0,7)){
-  if(ascii(bytes.subarray(0x10050,0x10070))==='jarvis_wrist')throw Error('Wrist 01 detected. Restore your original factory backup first. See Upgrading from Wrist 01 below.');
+  if(ascii(bytes.subarray(0x10050,0x10070))==='jarvis_wrist')throw Error('Wrist 01 detected. Use the guided upgrade with both backups.');
   throw Error('Unrecognized watch layout. Keep your backup and leave the current firmware in place.')
  }
  const upgrade=validMap(table);
  if(!upgrade&&view(table).getUint16(7*32,true)!==0xebeb)throw Error('Unexpected partitions. No changes made.');
  if(ascii(bytes.subarray(app+80,app+112))!=='esp32-s3-touch-amoled-2-06-broo'||!await espImage(bytes.subarray(app,app+8*mib)))
-   throw Error('Original Waveshare app unavailable or damaged. Restore your original 32 MB backup first.');
+   throw Error('Original Waveshare app unavailable or damaged. Keep the backups and stop here.');
  if(!upgrade&&!bytes.subarray(high).every(x=>x===255))
    throw Error('Upper flash already in use. Installation stopped to protect the data.');
  if(upgrade&&(ascii(bytes.subarray(high+80,high+112))!=='jarvis_wrist'||!await espImage(bytes.subarray(high,high+5*mib))))
-    throw Error('Existing JARVIS installation not recognized. Restore the factory backup first.');
+    throw Error('Existing JARVIS installation not recognized. Keep the backups and open Check before doing anything else.');
  return upgrade?'upgrade':'original'
 }
 export function verifyPayload(payload){

@@ -1,7 +1,7 @@
 // No firmware uploads, backup picker, settings changes or flash writes.
 import {ESPLoader,Transport} from './esp.js';
-import {images} from './images.js?v=02local';
-import {factoryMap,validMap,hasDigest,espImage} from './layout.js?v=watchcheck1';
+import {images,previous} from './images.js?v=021';
+import {factoryMap,validMap,hasDigest,espImage} from './layout.js?v=021';
 
 const $=id=>document.getElementById(id);
 const page=4096,block=256*1024;
@@ -11,10 +11,12 @@ const first={
  app:[1402208,'6ac7124816a826175ae6e0302625f6f52714317b57de34a4a87e000e84b3098e']
 };
 const results={
- original:['Waveshare factory system','The original system is installed. The normal Wrist 02 installer can check whether there is room for JARVIS. Choose Save backup, verify that new 32 MB file, then choose the smaller Wrist 02 file. Skip Restore.','Open installer','./?v=02restore1'],
+ original:['Waveshare factory system','The original system is installed. The Wrist 02.1 installer can check whether there is room for JARVIS. Choose Save backup, verify that new 32 MB file, then choose the smaller Wrist 02.1 file. Skip Restore.','Open installer','./?v=021'],
  one:['Wrist 01 installed','The earlier JARVIS release is still present. Use the guided upgrade. Keep your recent Wrist 01 backup and your original Waveshare backup separate.','Open guided upgrade','./?upgrade=01'],
- two:['Wrist 02 installed','The boot files, Wrist 02 app and original Waveshare app verified. Let the watch restart. If it shows the factory screen again, power it off and on once with BOOT released. If the factory screen returns, keep both backups and report this result.','Open USB link','../connect/'],
- once:['Wrist 02 · Original requested','Wrist 02 and the original app verified. A one-time factory start was requested. Allow that start to finish. Then turn the watch off and on once with BOOT released.','Open USB link','../connect/'],
+ two:['Wrist 02 · Update available','The watch has Wrist 02 and the original Waveshare app. If Waveshare starts instead of JARVIS, use the 02.1 startup repair. It keeps the original system in place.','Repair startup','./?repair=02&v=021'],
+ once:['Wrist 02 · Original requested','The earlier build contains a one-time request to open Waveshare. Wrist 02.1 changes how that request works.','Repair startup','./?repair=02&v=021'],
+ current:['Wrist 02.1 files verified','The bootloader, JARVIS app and Waveshare app passed the file check. Look at the physical watch to confirm JARVIS starts. If Waveshare returns, keep your backups and share this result.','Open USB link','../connect/'],
+ pending:['Finish the startup repair','The new app is present with the earlier bootloader. Save a fresh backup first. The repair will verify the app and replace only the bootloader.','Finish repair','./?repair=02&v=021'],
  conflict:['Mixed boot files','The boot files and app layout do not agree. Keep the watch and both backups as they are. Share this result before making changes.'],
  partial:['Wrist 02 data found','The factory system is selected, but the area used by Wrist 02 also contains data. Keep your backups and share this result. Do not restore or install again yet.'],
  app:['Wrist 02 check failed','The partition table is for Wrist 02, but the application differs from this release. Keep both backups. Share this result before writing anything.'],
@@ -52,13 +54,19 @@ async function identify(esp){
  if(!second&&!factoryMap(table))return 'unknown';
  if(images.length!==3||images[2].offset!==0x1000000||images[2].length>0x500000)throw Error('Invalid release information.');
  const boot=await hasDigest(head.subarray(0,images[0].length),images[0].sha256);
+ const oldBoot=await hasDigest(head.subarray(0,previous[0].length),previous[0].sha256);
+ let modern=false;
  if(second){
-  if(!boot||!await hasDigest(table,images[1].sha256))return 'conflict';
-  stage(2,'Checking the full Wrist 02 application…');
-  const app=await read(esp,0x1000000,images[2].length);
-  if(!await hasDigest(app,images[2].sha256))return 'app'
+  if((!boot&&!oldBoot)||!await hasDigest(table,images[1].sha256))return 'conflict';
+  stage(2,'Checking the JARVIS application…');
+  const app=await read(esp,0x1000000,Math.max(previous[2].length,images[2].length));
+  modern=await hasDigest(app.subarray(0,images[2].length),images[2].sha256);
+  if(!modern){
+   if(!await hasDigest(app.subarray(0,previous[2].length),previous[2].sha256))return 'app';
+   if(boot)return 'conflict'
+  }
  }else{
-  if(boot||!await espImage(head.subarray(0,0x8000)))return 'conflict';
+  if(boot||oldBoot||!await espImage(head.subarray(0,0x8000)))return 'conflict';
   const upper=await read(esp,0x1000000,page);
   if(!upper.every(b=>b===255))return 'partial'
  }
@@ -66,6 +74,7 @@ async function identify(esp){
  const old=await read(esp,0x200000,0x800000);
  if(label(old)!=='esp32-s3-touch-amoled-2-06-broo'||!await espImage(old))return 'factory';
  if(!second)return 'original';
+ if(modern)return boot?'current':'pending';
  const request=await read(esp,0x1500000,page),v=new DataView(request.buffer,request.byteOffset,8);
  return v.getUint32(0,true)===0x3252574a&&v.getUint32(4,true)===(~0x3252574a>>>0)?'once':'two'
 }
