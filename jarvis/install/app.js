@@ -1,7 +1,9 @@
-// The installer only talks to the selected board and reads its own static firmware files.
+// The installer only talks to the selected board and verifies the locally selected files in memory.
 import {ESPLoader,Transport} from './esp.js';
-import {images} from './images.js';
+import {images} from './images.js?v=02local';
+import {checkLayout,verifyPayload} from './layout.js';
 const $=id=>document.getElementById(id),flashSize=32*1024*1024,chunk=256*1024;
+let selected=null;
 let loader,transport,port,busy=false,boardId,expected,fileName,backed=false,writing=false,chooseRestore=false;
 const enabled=!!navigator.serial && window.isSecureContext;
 const hex=b=>Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,'0')).join('');
@@ -11,14 +13,16 @@ function step(i){
  ['one','two','three'].forEach((s,k)=>$(s).className=k<i?'done':k===i?'current':'');
  $('claim').hidden=i!==0;$('open').hidden=i!==0;
  $('backup').hidden=i!==1;$('check').hidden=true;
- $('confirm').hidden=i!==2;$('write').hidden=i!==2;
+ $('firmware').hidden=i!==2;
+ if(i!==2){selected=null;$('package').value='';$('packageState').textContent='Select JARVIS-Wrist-02.bin. Chrome checks the file locally.'}
+ $('confirm').hidden=i!==2||!selected;$('write').hidden=i!==2;
  $('exit').hidden=i===0||i===3;$('finish').hidden=i!==3;
  $('progress').hidden=true;controls()
 }
 function controls(){
  for(const b of document.querySelectorAll('button,input'))b.disabled=busy;
  $('open').disabled=busy||!enabled||!$('board').checked;
- $('write').disabled=busy||!backed||!$('overwrite').checked;
+ $('write').disabled=busy||!backed||!selected||!$('overwrite').checked;
  $('restore').disabled=busy||!loader||!boardId;
 }
 function flag(s,live){$('device').textContent=s;$('state').dataset.live=live}
@@ -35,7 +39,7 @@ async function run(fn){
  if(busy)return;busy=true;controls();
  try{await fn()}catch(e){
   const wasWriting=writing;writing=false;await close(!wasWriting);step(0);flag('Disconnected','no');
-  message(e.name==='NotFoundError'||e.name==='AbortError'?'Cancelled. No firmware written.':
+  message((!wasWriting&&(e.name==='NotFoundError'||e.name==='AbortError'))?'Cancelled. No firmware written.':
     (wasWriting?'Write interrupted. Keep your backup. Reconnect in BOOT mode to retry or restore. ':'Stopped before writing. ')+String(e.message||e).slice(0,260))
  }finally{busy=false;controls()}
 }
@@ -93,25 +97,25 @@ async function checkBackup(file,restore){
   await write(parts,true);return
  }
  if(!expected||digest!==expected)throw Error('Select the backup saved during this connection.');
- backed=true;step(2);message('Saved backup verified. The next step replaces the current firmware. Keep the cable connected.')
+ const layout=await checkLayout(bytes);
+ backed=true;step(2);message('Saved backup verified. '+(layout==='original'?'Original system found. The installer adds JARVIS in empty space and replaces the bootloader and partition table.':'Wrist 02 detected. This updates the JARVIS app and boot files.')+' Choose JARVIS-Wrist-02.bin below. Keep USB connected.')
 }
-async function loadImages(){
+async function loadImages(file){
+ const size=8+images.reduce((n,x)=>n+x.length,0);
+ if(!file||file.size!==size)throw Error('Select JARVIS-Wrist-02.bin (about 4 MB). Keep the 32 MB backup separate.');
+ const all=new Uint8Array(await file.arrayBuffer());
+ if(all.length!==size||String.fromCharCode(...all.subarray(0,8))!=='JWRIST02')throw Error('This is not a Wrist 02 install file.');
+ let cursor=8;
  const payload=[];let i=0;
  if(images.length!==3)throw Error('Unexpected firmware list.');
  for(const img of images){
-  if(img.offset!==[0,32768,65536][i]||img.length>[32768,4096,6291456][i]||img.length<1)throw Error('Incorrect board layout.');
-  const buf=new Uint8Array(img.length);let offset=0;
-  for(const name of img.parts){
-   if(!/^[a-z0-9-]+\.bin$/.test(name))throw Error('Incorrect image path.');
-   const r=await fetch('./'+name,{redirect:'error',credentials:'omit'});
-   if(!r.ok)throw Error('Firmware download failed. Refresh the installer.');
-   const data=new Uint8Array(await r.arrayBuffer());buf.set(data,offset);offset+=data.length
-  }
-  if(offset!==img.length||await sum(buf)!==img.sha256)throw Error('Firmware integrity check failed. Reload and try again.');
+  if(img.offset!==[0,32768,16777216][i]||img.length>[32768,3072,5242880][i]||img.length<1)throw Error('Incorrect board layout.');
+  const buf=all.slice(cursor,cursor+img.length);cursor+=img.length;
+  if(buf.length!==img.length||await sum(buf)!==img.sha256)throw Error('Firmware integrity check failed. Choose the original Wrist 02 download.');
   if(i===1?buf[0]!==0xaa||buf[1]!==0x50:buf[0]!==0xe9||buf[12]!==9||buf[13]!==0)throw Error('Unsupported image.');
   payload.push({data:buf,address:img.offset});i++
  }
- return payload;
+ return verifyPayload(payload);
 }
 async function write(fileArray,restore){
  if(!loader?.IS_STUB||!boardId||(!restore&&(!backed||!$('overwrite').checked)))throw Error('Verify your backup first.');
@@ -121,17 +125,30 @@ async function write(fileArray,restore){
    reportProgress:(index,written,total)=>progress((index+written/total)/fileArray.length,
        (restore?'Restoring':'Writing and verifying')+' · '+(index+1)+' / '+fileArray.length)});
  writing=false;await close(true);step(3);flag('Write verified','yes');$('finish').hidden=restore;
- message(restore?'Backup restored. Restart the watch if needed.':'JARVIS installed. If the watch stays dark, restart it with BOOT released. Open USB link to sync time and try voice.')
+ message(restore?'Backup restored. Restart the watch if needed. Reload to begin a new installation.':'Wrist 02 installed. If the watch stays dark, restart with BOOT released. Let storage initialize, then open USB link.')
 }
 $('open').onclick=()=>run(connect);$('board').onchange=controls;$('overwrite').onchange=controls;
 $('backup').onclick=()=>run(backup);
 function choose(restore){chooseRestore=restore;$('pick').value='';$('pick').click()}
 $('check').onclick=()=>choose(false);$('restore').onclick=()=>choose(true);
 $('pick').onchange=()=>run(()=>checkBackup($('pick').files[0],chooseRestore));
+$('browse').onclick=()=>{$('package').value='';$('package').click()};
+$('package').onchange=async()=>{
+ if(!backed||busy||!$('package').files[0])return;
+ const file=$('package').files[0];selected=null;$('overwrite').checked=false;
+ $('confirm').hidden=true;busy=true;controls();
+ try{
+   await loadImages(file);selected=file;
+   $('packageState').textContent='Wrist 02 verified · 3 matching images';
+   $('confirm').hidden=false;
+   message('Ready. The installer will replace the bootloader and partition table and write JARVIS. Keep USB connected until verification finishes.');
+ }catch(e){$('packageState').textContent=e.message;message('No changes made. Choose your Wrist 02 file again.')}
+ finally{busy=false;controls()}
+};
 $('write').onclick=()=>run(async()=>{
- if(!backed||!$('overwrite').checked)return;
+ if(!backed||!selected||!$('overwrite').checked)return;
  message('Checking the three firmware images before writing…');
- const images=await loadImages();await write(images,false)
+ const images=await loadImages(selected);await write(images,false)
 });
 $('exit').onclick=()=>run(async()=>{await close(true);step(0);flag('Disconnected','no');message('Disconnected. No firmware changes.')});
 $('finish').onclick=()=>location.assign('../connect/');

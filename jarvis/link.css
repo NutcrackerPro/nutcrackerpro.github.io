@@ -37,3 +37,9 @@ form button{padding:0;width:43px;min-height:43px}.toolbar>button{min-width:54px;
 .models select{color:var(--amber);font-family:inherit;background:#141518;border:1px solid #38393e;border-radius:9px;padding:7px 8px;cursor:pointer}
 .models select:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
 .models select:disabled{opacity:.7;cursor:default}.models span{color:#abaeb6;line-height:1.4}
+.library{margin:25px 0 18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:18px 0}
+.shelf{display:flex;gap:12px;align-items:center}.shelf svg{color:var(--amber);width:25px;height:25px}
+.shelf h2{margin:0;font-size:22px;font-weight:500;letter-spacing:-.7px;flex:1}
+.shelf button,.library button{min-height:41px;font-size:14px;padding:0 15px}
+.library p{font-size:14px;margin:12px 0 0;color:#b5b5bf;line-height:1.5;overflow-wrap:anywhere}
+.library progress{margin:6px 0 0}.library .act{margin-bottom:2px}

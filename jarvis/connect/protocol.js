@@ -28,12 +28,12 @@ export class Receiver {
    }
    const c=bytes[at++];
    if(c===10){
-    const m=this.s.match(/^JW1 (PONG|READY|OK|MIC|ERROR)(?: (\d+))?$/);this.s='';
+    const m=this.s.match(/^JW1 (PONG|READY|OK|MIC|ERROR|STORED|SAVED|FAILED)(?: (\d+))?$/);this.s='';
     if(!m)continue;
     if(m[1]==='MIC'){
      const n=Number(m[2]);if(!(n>0&&n<=320000&&n%2===0))throw Error('Bad audio length');
      this.audio=new Uint8Array(n);
-    }else this.notify(m[1]);
+    }else this.notify(m[1],Number(m[2]));
    }else if(c>=32&&c<=126&&this.s.length<100)this.s+=String.fromCharCode(c)
   }
  }

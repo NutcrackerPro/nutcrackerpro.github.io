@@ -1,5 +1,6 @@
-import {Receiver,packet,line} from './protocol.js';
+import {Receiver,packet,line} from './protocol.js?v=3';
 import {route,clockText,zone} from '../core.js';
+import {prepare,pack} from './music.js';
 import {Pocket,context} from '../brain.js';
 const $=id=>document.getElementById(id),say=s=>$('message').textContent=s;
 const model=new Pocket(),history=[],jobs=new Map();
@@ -38,6 +39,7 @@ function display(q,a){
  return mask
 }
 async function disconnect(info='USB disconnected.'){
+ ackMusic?.fail(Error('USB disconnected.'));revision=0;
  const p=port,r=reader,w=writer;port=reader=writer=null;linked=false;
  clearInterval(pinger);clearTimeout(check);pending?.reject(Error(info));pending=null;
  flag('No watch connected','no');$('open').textContent='Link watch';say(info);
@@ -56,10 +58,12 @@ async function sendFrame(q,a,pcm=new Int16Array(0),seconds=0){
 }
 function receive(cmd,buf){
  if(cmd==='READY'&&!linked){
-  linked=true;clearTimeout(check);flag('Watch connected · clock synced','yes');
+  revision=buf;linked=true;clearTimeout(check);flag('Watch connected · clock synced','yes');
   say('Ready. Type below or load voice and tap the watch microphone.');
   pinger=setInterval(()=>{if(writer&&linked)writer.write(line('PING')).catch(()=>disconnect())},7000)
  }
+ if(cmd==='STORED'||cmd==='SAVED')ackMusic?.ok(cmd);
+ if(cmd==='FAILED')ackMusic?.fail(Error('Watch could not save the track. Check free space or try microSD.'));
  if(cmd==='OK')pending?.resolve();
  if(cmd==='ERROR')pending?.reject(Error('Transfer incomplete. Relink your watch.'));
  if(cmd==='MIC'&&linked)ask(null,buf);
@@ -147,6 +151,7 @@ function spokenPart(text){
 }
 let nextRecording;
 async function ask(question,mic){
+ if(copying){say('Finish the music transfer first.');return}
  if(answering){
   if(mic)nextRecording=mic;
   say('Finishing the last reply…');return
@@ -220,3 +225,61 @@ $('chat').onclick=async()=>{
 };
 $('ask').onsubmit=e=>{e.preventDefault();if(!answering&&$('question').value.trim()){ask($('question').value);$('question').value=''}};
 $('clear').onclick=()=>{if(answering)return say('Wait for the current reply.');turn++;history.length=0;$('history').replaceChildren();say('Chat cleared here. The last reply stays on the watch until restart.')};
+let revision=0,track,copying=false,cancelled=false,ackMusic;
+const describe=s=>$('track').textContent=s;
+$('browse').onclick=()=>{$('file').value='';$('file').click()};
+$('file').onchange=async()=>{
+ const file=$('file').files[0];if(!file||copying)return;
+ $('browse').disabled=true;$('transfer').hidden=true;track=null;
+ try{
+  describe('Converting audio on this device…');track=await prepare(file);
+  const {title,seconds,bytes}=track;
+  describe(title+' · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' · '+(bytes.length/1048576).toFixed(2)+' MB'+(bytes.length>7900000?' · Use a microSD card for this length.':''));
+  $('transfer').hidden=false;$('position').hidden=true;$('copy').disabled=bytes.length>7900000
+ }catch(e){describe(e.message)}
+ finally{$('browse').disabled=false}
+};
+let cardNo=1;
+$('sd').onclick=()=>{
+ if(!track)return;
+ const a=document.createElement('a');const url=URL.createObjectURL(new Blob([track.bytes]));
+ a.href=url;a.download='JW'+String(cardNo).padStart(2,'0')+'.JWA';a.click();cardNo=cardNo%24+1;
+ describe('Copy '+a.download+' to the root of your card. Use another unused number from 01 to 24 if needed.');
+ setTimeout(()=>URL.revokeObjectURL(url),60000)
+};
+function deliver(bytes,expect){
+ return new Promise((resolve,reject)=>{
+  const end=(err)=>{clearTimeout(timer);ackMusic=null;err?reject(err):resolve()};
+  const timer=setTimeout(()=>end(Error('Watch timed out. Relink and try again.')),35000);
+  ackMusic={ok:name=>{if(name===expect)end()},fail:end};
+  writer.write(bytes).catch(end)
+ })
+}
+$('cancel').onclick=()=>{cancelled=true;describe('Stopping after this block…')};
+$('copy').onclick=async()=>{
+ if(!linked||revision!==2)return describe('Link a watch running Wrist 02, then select Send to watch.');
+ if(answering||copying||!track)return describe('Wait for the current task to finish.');
+ copying=true;cancelled=false;
+ const bytes=track.bytes,originalPort=port,step=16384;
+ for(const id of ['open','browse','copy','sd','send'])$(id).disabled=true;
+ $('position').hidden=$('cancel').hidden=false;$('position').value=0;
+ try{
+  for(let i=0;i<bytes.length;i+=step){
+   if(cancelled||originalPort!==port)throw Error('Transfer stopped.');
+   const part=bytes.subarray(i,i+step);
+   await deliver(pack(i,part),'STORED');
+   const fraction=(i+part.length)/bytes.length;$('position').value=fraction;
+   describe('Sending '+track.title+' · '+Math.floor(100*fraction)+'%')
+  }
+  if(cancelled)throw Error('Transfer stopped.');
+  await deliver(line('SAVE'),'SAVED');
+  describe('Saved on your watch. Tap JARVIS → Music to play '+track.title+'.')
+ }catch(e){
+  if(port===originalPort&&writer)writer.write(line('ABORT')).catch(()=>{});
+  describe(e.message)
+ }finally{
+  copying=false;$('cancel').hidden=true;
+  for(const id of ['open','browse','copy','sd','send'])$(id).disabled=false
+ }
+};
+window.addEventListener('beforeunload',e=>{if(copying){e.preventDefault();e.returnValue=true}});
