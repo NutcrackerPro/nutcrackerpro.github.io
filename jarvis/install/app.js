@@ -1,7 +1,7 @@
 // The installer only talks to the selected board and verifies the locally selected files in memory.
 import {ESPLoader,Transport} from './esp.js';
-import {images,previous,v021} from './images.js?v=022';
-import {checkLayout,verifyPayload,looksLike01,verify01,restorePlan} from './layout.js?v=022';
+import {images,previous,v021} from './images.js?v=022b';
+import {checkLayout,verifyPayload,looksLike01,verify01,restorePlan} from './layout.js?v=022b';
 const $=id=>document.getElementById(id),flashSize=32*1024*1024,chunk=256*1024;
 const params=new URL(window.location.href).searchParams;
 const displayUpdate=params.get('update')==='022';
@@ -25,7 +25,7 @@ function showUpgrade(stage){
  $('consent').textContent=legacy?'I have both backups. Restore the factory data that Wrist 01 replaced, install Wrist 02.2, and replace the bootloader and partition table. This removes Wrist 01.':update?'I saved the new backup and want to replace the JARVIS app and bootloader only.':normalConsent;
  $('write').textContent=legacy?'Restore & install Wrist 02.2':'Install Wrist 02.2';
  if(update==='display'||displayUpdate){
-  $('intro').textContent='This update for Wrist 02.1 changes only the JARVIS app. Startup files, Waveshare apps, music and settings stay in place. Keep USB connected until verification finishes. This build still needs a test on the watch.';
+  $('intro').textContent='For Wrist 02.1. Choose JARVIS-Wrist-02.2.bin (5.1 MB). Only the JARVIS app changes. Your startup files, Waveshare apps, music and settings stay in place. This build needs a physical test. Keep USB connected.';
   $('consent').textContent='I saved the new backup and want to replace only the JARVIS app with Wrist 02.2.';
  }
  if(update==='startup')$('consent').textContent='I saved the new backup and want to replace only the bootloader.';
@@ -230,7 +230,7 @@ async function loadImages(file){
  const size=8+images.reduce((n,x)=>n+x.length,0);
  if(file?.size===8+previous.reduce((n,x)=>n+x.length,0)&&file.size!==size)
    throw Error('That looks like the older Wrist 02 download. Choose JARVIS-Wrist-02.2.bin.');
- if(!file||file.size!==size)throw Error('Select JARVIS-Wrist-02.2.bin (about 4 MB). Keep the 32 MB backup separate.');
+ if(!file||file.size!==size)throw Error('Select JARVIS-Wrist-02.2.bin (about 5.1 MB). Keep the 32 MB backup separate.');
  const all=new Uint8Array(await file.arrayBuffer());
  if(all.length!==size||String.fromCharCode(...all.subarray(0,8))!=='JWRIST02')throw Error('This is not a Wrist 02.2 install file.');
  let cursor=8;
@@ -277,7 +277,7 @@ async function write(fileArray,restore){
  if(appOnly){
   $('title').textContent='Wrist 02.2 verified';
   $('intro').textContent='The watch returned the correct app after writing. Startup files, factory software and storage partitions were left in place.';
-  message('Let the watch restart. Look for the battery level and drag the blue rings to spin them. Keep the backup private.');return
+  message('Let the watch restart. Drag the blue rings to spin them. Tap the time to check Screen off under Display and Mac sounds under Sound. Keep the backup private.');return
  }
  if(repaired){
   $('title').textContent='Wrist 02.2 files verified';

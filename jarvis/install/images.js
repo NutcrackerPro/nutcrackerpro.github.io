@@ -1,4 +1,4 @@
-// Wrist 02.2 image offsets, lengths and SHA-256 checksums. The file is selected locally.
+// App-only updates from 02.1 keep its existing bootloader and partition table.
 export const images = [
   {
     "offset": 0,
@@ -12,11 +12,10 @@ export const images = [
   },
   {
     "offset": 16777216,
-    "length": 4182416,
-    "sha256": "e995896acabe376038c0340ba709a3cc32e31fb4edcc7468746e1dd278cf1485"
+    "length": 5078544,
+    "sha256": "0034d40cb71dac72d085fe9c105e12be4b9ce992aab465764472ced9fe3d8fae"
   }
 ];
-// Wrist 02 is recognized only as an upgrade source.
 export const previous = [
   {
     "offset": 0,
@@ -34,7 +33,6 @@ export const previous = [
     "sha256": "0b3b0a29536e1daf46e6c5b789b0676b87e37771b364c5353d904822c8ef88c6"
   }
 ];
-// Wrist 02.1 uses the current bootloader and table.
 export const v021 = {
   "offset": 16777216,
   "length": 4125344,

@@ -1,7 +1,7 @@
 // No firmware uploads, backup picker, settings changes or flash writes.
 import {ESPLoader,Transport} from './esp.js';
-import {images,previous,v021} from './images.js?v=022';
-import {factoryMap,validMap,hasDigest,espImage} from './layout.js?v=022';
+import {images,previous,v021} from './images.js?v=022b';
+import {factoryMap,validMap,hasDigest,espImage} from './layout.js?v=022b';
 
 const $=id=>document.getElementById(id);
 const page=4096,block=256*1024;
@@ -11,13 +11,13 @@ const first={
  app:[1402208,'6ac7124816a826175ae6e0302625f6f52714317b57de34a4a87e000e84b3098e']
 };
 const results={
- original:['Waveshare factory system','The original system is installed. The Wrist 02.2 installer can check whether there is room for JARVIS. Choose Save backup, verify that new 32 MB file, then choose the smaller Wrist 02.2 file. Skip Restore.','Open installer','./?v=022'],
+ original:['Waveshare factory system','The original system is installed. The Wrist 02.2 installer can check whether there is room for JARVIS. Choose Save backup, verify that new 32 MB file, then choose the smaller Wrist 02.2 file. Skip Restore.','Open installer','./?v=022b'],
  one:['Wrist 01 installed','The earlier JARVIS release is still present. Use the guided upgrade. Keep your recent Wrist 01 backup and your original Waveshare backup separate.','Open guided upgrade','./?upgrade=01'],
- two:['Wrist 02 · Update available','The watch has Wrist 02 and the original Waveshare app. If Waveshare starts instead of JARVIS, use the 02.2 startup repair. It keeps the original system in place.','Repair startup','./?repair=02&v=022'],
- once:['Wrist 02 · Original requested','The earlier build contains a one-time request to open Waveshare. Wrist 02.2 changes how that request works.','Repair startup','./?repair=02&v=022'],
- oldDisplay:['Wrist 02.1 · Update available','Your JARVIS and Waveshare apps passed verification. Wrist 02.2 updates only the JARVIS app and adds the new display, battery level and phone audio.','Update to 02.2','./?update=022&v=022'],
+ two:['Wrist 02 · Update available','The watch has Wrist 02 and the original Waveshare app. If Waveshare starts instead of JARVIS, use the 02.2 startup repair. It keeps the original system in place.','Repair startup','./?repair=02&v=022b'],
+ once:['Wrist 02 · Original requested','The earlier build contains a one-time request to open Waveshare. Wrist 02.2 changes how that request works.','Repair startup','./?repair=02&v=022b'],
+ oldDisplay:['Wrist 02.1 · Update available','Your JARVIS and Waveshare apps passed verification. Wrist 02.2 updates only the JARVIS app and adds the new display, battery level and phone audio.','Update to 02.2','./?update=022&v=022b'],
  current:['Wrist 02.2 files verified','The bootloader, JARVIS app and Waveshare app passed the file check. Look at the physical watch to confirm JARVIS starts. If Waveshare returns, keep your backups and share this result.','Open USB link','../connect/'],
- pending:['Finish the startup repair','The new app is present with the earlier bootloader. Save a fresh backup first. The repair will verify the app and replace only the bootloader.','Finish repair','./?repair=02&v=022'],
+ pending:['Finish the startup repair','The new app is present with the earlier bootloader. Save a fresh backup first. The repair will verify the app and replace only the bootloader.','Finish repair','./?repair=02&v=022b'],
  conflict:['Mixed boot files','The boot files and app layout do not agree. Keep the watch and both backups as they are. Share this result before making changes.'],
  partial:['Wrist 02 data found','The factory system is selected, but the area used by Wrist 02 also contains data. Keep your backups and share this result. Do not restore or install again yet.'],
  app:['Wrist 02 check failed','The partition table is for Wrist 02, but the application differs from this release. Keep both backups. Share this result before writing anything.'],
