@@ -99,3 +99,9 @@ export async function restorePlan(current,original){
  if(restoreEnd>app||firstApp%4096||restoreEnd%4096)throw Error('Unexpected recovery range.');
  return {address:firstApp,data:original.slice(firstApp,restoreEnd)}
 }
+
+// Read-only inspection uses the same on-device structure checks as the installer.
+export {espImage,hasDigest};
+export function factoryMap(table){
+ return table.length===3072 && matches(table,0,7) && view(table).getUint16(7*32,true)===0xebeb
+}

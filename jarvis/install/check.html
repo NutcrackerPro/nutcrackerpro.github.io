@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e"><meta name="referrer" content="no-referrer">
+<title>JARVIS · Check watch</title><link rel="icon" href="../icon.png"><link rel="stylesheet" href="../link.css"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<style>
+#next{border-radius:30px;padding:14px 20px;font-size:15px;font-weight:550}
+#start:not(:disabled):hover,#next:hover{filter:brightness(1.07)}
+@media(max-width:760px){aside .device{display:none}aside .status{margin:0}main{align-content:start;gap:22px}}
+</style></head>
+<body><header>
+<a class="brand" href="../" aria-label="JARVIS home"><svg viewBox="0 0 32 32" style="stroke:#ffac52;stroke-width:2.8;transform:skewX(-9deg)"><path d="M4 12v8M10 7v18M16 3v26M22 9v14M28 13v6"/></svg><span>JARVIS</span></a>
+<nav><a href="../">Watch face</a><a href="./check.html" aria-current="page">Check</a><a href="../connect/">USB link</a></nav></header>
+<main><aside><img class="device" src="../device.svg" alt="Jarvis watch with amber microphone ring"><div class="status" id="state"><i></i><span id="device">Read only</span></div></aside>
+<section><div class="kicker">Waveshare &nbsp; / &nbsp; ESP32-S3 &nbsp; · &nbsp; 2.06″</div>
+<h1 id="heading">What’s on my watch?</h1>
+<p id="intro">Close the installer and USB link tabs first. Plug in your watch, then select the Espressif port. The watch will restart for a read-only check. Leave BOOT released.</p>
+<ol class="steps">
+<li id="board"><i>1</i><div><strong>Watch hardware</strong><p>Check the ESP32-S3 and memory size.</p></div></li>
+<li id="map"><i>2</i><div><strong>Startup files</strong><p>Identify the bootloader and partition table.</p></div></li>
+<li id="software"><i>3</i><div><strong>Installed software</strong><p>Verify the application files on the watch.</p></div></li>
+</ol>
+<progress hidden id="progress" max="1" value="0"></progress>
+<div role="status" id="message">The check runs locally. It does not install, erase or restore firmware.</div>
+<div class="act"><a hidden id="next" class="primary"></a><button class="primary" id="start"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Check watch</button></div>
+<details><summary>Watch missing?</summary><p>Use a USB-C cable that carries data. Close other tabs using the watch, then reconnect it. If Chrome cannot see the Espressif port, stop here and check the connection.</p></details>
+</section></main>
+<footer><span>JARVIS Wrist &nbsp; / &nbsp; Wrist 02</span><a href="../install/NOTICE.txt">Software credits</a><a href="https://docs.waveshare.net/ESP32-S3-Touch-AMOLED-2.06/" rel="noreferrer" target="_blank">Waveshare documentation</a></footer>
+<script type="module" src="./check.js?v=1"></script></body></html>

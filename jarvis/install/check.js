@@ -1,0 +1,115 @@
+// No firmware uploads, backup picker, settings changes or flash writes.
+import {ESPLoader,Transport} from './esp.js';
+import {images} from './images.js?v=02local';
+import {factoryMap,validMap,hasDigest,espImage} from './layout.js?v=watchcheck1';
+
+const $=id=>document.getElementById(id);
+const page=4096,block=256*1024;
+const first={
+ boot:[20832,'db4e955257586a814ddcbf87321a43e2aa7aacc4763fe699fdcd5cd17b29829b'],
+ table:'dec2ec1d04d3dea64709f50fe269ad6b196e42de1b43930cebacd9272e3c1ec5',
+ app:[1402208,'6ac7124816a826175ae6e0302625f6f52714317b57de34a4a87e000e84b3098e']
+};
+const results={
+ original:['Waveshare factory system','The original system is installed. The normal Wrist 02 installer can check whether there is room for JARVIS. Choose Save backup, verify that new 32 MB file, then choose the smaller Wrist 02 file. Skip Restore.','Open installer','./?v=02restore1'],
+ one:['Wrist 01 installed','The earlier JARVIS release is still present. Use the guided upgrade. Keep your recent Wrist 01 backup and your original Waveshare backup separate.','Open guided upgrade','./?upgrade=01'],
+ two:['Wrist 02 installed','The boot files, Wrist 02 app and original Waveshare app verified. Let the watch restart. If it shows the factory screen again, power it off and on once with BOOT released. If the factory screen returns, keep both backups and report this result.','Open USB link','../connect/'],
+ once:['Wrist 02 · Original requested','Wrist 02 and the original app verified. A one-time factory start was requested. Allow that start to finish. Then turn the watch off and on once with BOOT released.','Open USB link','../connect/'],
+ conflict:['Mixed boot files','The boot files and app layout do not agree. Keep the watch and both backups as they are. Share this result before making changes.'],
+ partial:['Wrist 02 data found','The factory system is selected, but the area used by Wrist 02 also contains data. Keep your backups and share this result. Do not restore or install again yet.'],
+ app:['Wrist 02 check failed','The partition table is for Wrist 02, but the application differs from this release. Keep both backups. Share this result before writing anything.'],
+ factory:['Original app check failed','The original system did not pass its integrity check. Keep both backups. Share this result before writing anything.'],
+ unknown:['Unrecognized layout','This layout does not match the known versions. Keep your backups. Do not install or restore based on this result.']
+};
+function stage(index,note){
+ for(const [i,id] of ['board','map','software'].entries())$(id).className=i<index?'done':i===index?'current':'';
+ $('message').textContent=note;
+}
+function label(data){return new TextDecoder().decode(data.subarray(80,112)).split('\0')[0]}
+async function read(esp,offset,length){
+ const total=Math.ceil(length/page)*page;
+ const result=new Uint8Array(total);
+ for(let p=0;p<total;p+=block){
+  const size=Math.min(block,total-p);
+  const chunk=await esp.readFlash(offset+p,size);
+  if(!chunk||chunk.byteLength!==size)throw Error('USB read was incomplete. Reconnect and check again.');
+  result.set(chunk,p);
+  if(total>block){$('progress').hidden=false;$('progress').value=(p+size)/total}
+ }
+ return result.subarray(0,length)
+}
+async function identify(esp){
+ stage(1,'Reading the bootloader and partition table…');
+ const head=await read(esp,0,0x9000);
+ const table=head.subarray(0x8000,0x8c00);
+ if(await hasDigest(table,first.table)){
+  if(!await hasDigest(head.subarray(0,first.boot[0]),first.boot[1]))return 'conflict';
+  stage(2,'Checking the Wrist 01 application…');
+  const app=await read(esp,0x10000,first.app[0]);
+  return await hasDigest(app,first.app[1])?'one':'conflict'
+ }
+ const second=validMap(table);
+ if(!second&&!factoryMap(table))return 'unknown';
+ if(images.length!==3||images[2].offset!==0x1000000||images[2].length>0x500000)throw Error('Invalid release information.');
+ const boot=await hasDigest(head.subarray(0,images[0].length),images[0].sha256);
+ if(second){
+  if(!boot||!await hasDigest(table,images[1].sha256))return 'conflict';
+  stage(2,'Checking the full Wrist 02 application…');
+  const app=await read(esp,0x1000000,images[2].length);
+  if(!await hasDigest(app,images[2].sha256))return 'app'
+ }else{
+  if(boot||!await espImage(head.subarray(0,0x8000)))return 'conflict';
+  const upper=await read(esp,0x1000000,page);
+  if(!upper.every(b=>b===255))return 'partial'
+ }
+ stage(2,'Checking the original Waveshare application…');
+ const old=await read(esp,0x200000,0x800000);
+ if(label(old)!=='esp32-s3-touch-amoled-2-06-broo'||!await espImage(old))return 'factory';
+ if(!second)return 'original';
+ const request=await read(esp,0x1500000,page),v=new DataView(request.buffer,request.byteOffset,8);
+ return v.getUint32(0,true)===0x3252574a&&v.getUint32(4,true)===(~0x3252574a>>>0)?'once':'two'
+}
+let busy=false;
+async function check(){
+ if(busy||!navigator.serial)return;
+ busy=true;$('start').disabled=true;$('next').hidden=true;$('progress').hidden=true;
+ $('heading').textContent='Checking your watch';$('intro').textContent='Keep the cable connected until the check finishes. The display may go dark briefly.';
+ $('state').dataset.live='busy';$('device').textContent='Connecting';
+ stage(0,'Choose the Espressif USB port in Chrome.');
+ let esp,transport,result,problem,needsReset=false;
+ try{
+  const port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a,usbProductId:0x1001}]});
+  transport=new Transport(port,false);
+  esp=new ESPLoader({transport,baudrate:115200,romBaudrate:115200,terminal:{clean(){},write(){},writeLine(){}}});
+  await esp.detectChip('default_reset',4);
+  if(esp.chip?.CHIP_NAME!=='ESP32-S3')throw Error('This check is for ESP32-S3 only.');
+  const sec=await esp.getSecurityInfo();
+  if(!sec?.parsedFlags||sec.chipId!==9||sec.parsedFlags.SECURE_BOOT_EN||sec.parsedFlags.SECURE_DOWNLOAD_ENABLE||sec.flashCryptCnt!==0)throw Error('Protected or unsupported watch. Leave the existing software in place.');
+  if(!(await esp.chip.getChipFeatures(esp)).some(x=>x.includes('PSRAM 8MB')))throw Error('Expected the watch with 8 MB PSRAM.');
+  await esp.chip.postConnect(esp);
+  await esp.runStub();
+  if(!esp.IS_STUB||await esp.detectFlashSize()!=='32MB')throw Error('Expected the watch with 32 MB flash.');
+  $('device').textContent='ESP32-S3 · 32 MB';
+  result=results[await identify(esp)];
+ }catch(e){
+  problem=e.name==='NotFoundError'||e.name==='AbortError'?'Port selection cancelled.':'Check the data cable and close other USB tabs. '+String(e.message||e).slice(0,155)
+ }finally{
+  if(esp?.IS_STUB)try{await esp.after('hard_reset')}catch{needsReset=true}
+  try{await transport?.disconnect()}catch{}
+  $('progress').hidden=true;$('start').textContent='Check again';$('start').disabled=false;busy=false;
+ }
+ const verified=!!result?.[2];
+ $('heading').textContent=result?.[0]||'Check incomplete';
+ $('intro').textContent=result?.[1]||problem;
+ if(verified){$('next').textContent=result[2];$('next').href=result[3];$('next').hidden=false}
+ $('device').textContent=verified?'Verified':result?'Review needed':'Disconnected';
+ $('state').dataset.live=verified?'yes':'no';
+ if(result)stage(verified?3:-1,'');
+ $('message').textContent='No flash changes made.'+(needsReset?' Restart the watch with BOOT released.':'');
+}
+$('start').onclick=check;
+if(!navigator.serial||!window.isSecureContext){
+ $('start').disabled=true;
+ $('message').textContent='Open this link directly in Chrome on your Chromebook for USB access.';
+}
+window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=true}});
